@@ -1,0 +1,68 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seguimiento de contratos</title>
+<style>body{font:15px system-ui,sans-serif;margin:0;background:#f3f6f7;color:#14262e}header{background:#0b4f63;color:#fff;padding:14px 20px}main{max-width:1000px;margin:auto;padding:16px}button,.f{background:#0b4f63;color:#fff;border:0;border-radius:5px;padding:8px 12px;margin:3px;cursor:pointer;font:inherit}nav button.a{background:#c98a00}section{background:#fff;border-radius:8px;padding:16px;margin-top:12px;overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #cfdade;padding:5px;text-align:left}input,select,textarea{font:inherit;padding:5px;box-sizing:border-box;max-width:100%}label{display:block;margin:6px 0}label input,textarea{width:100%}.bar{background:#dde6e9;height:16px;border-radius:8px}.bar i{display:block;height:100%;background:#1c8a6b;border-radius:8px;max-width:100%}.al{color:#a32020;font-weight:600}</style>
+<header><b id="h">Seguimiento de contratos</b></header><main><nav id="n"></nav><section id="s"></section></main>
+<script>
+const $=id=>document.getElementById(id),K='contrato1';
+let D=null,T='Tablero',M=null;
+try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
+const vacio=()=>({c:{numero:'',objeto:'',contratista:'',admin:'',cargo:'',inicio:'',dias:365,total:0,iva:15,sla:99.6,objetoTexto:'',antecedentes:'',pago:'',plazo:'',cuenta:''},items:[],cert:{},docs:[],pagos:[]});
+const e=x=>String(x??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const $$=n=>'$ '+(+n||0).toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:2});
+const R=n=>Math.round(n*100)/100;
+const fcs=d=>d>=99.6?1:d>=99?.98:d>=92.6?.92:d>=74.5?.8:0;
+const tab=(h,r)=>'<table border="1" cellspacing="0"><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+r.map(f=>'<tr>'+f.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table>';
+const inp=(id,l,v,t='text')=>`<label>${l}<input id="${id}" type="${t}" step="any" value="${e(v)}"></label>`;
+const pagado=()=>R(D.pagos.filter(p=>p.estado=='Pagado').reduce((a,p)=>a+p.total,0));
+const porAnio=a=>R(D.pagos.filter(p=>p.anio==a).reduce((s,p)=>s+p.total,0));
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(x){alert('No se pudo guardar. Descargue un respaldo.')}}
+function down(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
+function cargar(f){f.files[0].text().then(t=>{try{const x=JSON.parse(t);if(!x.c||!x.items)throw 0;D=x;M=null;save();ver()}catch(z){alert('Ese archivo no es un respaldo válido.')}})}
+const V={
+Tablero(){const c=D.c,p=pagado(),pc=c.total?p/c.total*100:0,t=c.inicio?Math.max(0,Math.min(100,(Date.now()-new Date(c.inicio+'T00:00'))/864e5/c.dias*100)):0;
+const max=Math.max(1,...D.pagos.map(x=>x.total));
+return `<h2>${e(c.objeto)}</h2><p>Contrato ${e(c.numero)}, ${e(c.contratista)}</p>
+<p>Pagado ${$$(p)} de ${$$(c.total)} (${pc.toFixed(1)} %). Saldo ${$$(c.total-p)}</p><div class="bar"><i style="width:${pc}%"></i></div>
+<p>Plazo transcurrido: ${t.toFixed(1)} %</p><div class="bar"><i style="width:${t}%"></i></div>
+<h3>Pagos por mes de servicio</h3>${D.pagos.map(x=>`<div>${x.mes} · ${$$(x.total)} · ${e(x.estado)}<div class="bar"><i style="width:${x.total/max*100}%"></i></div></div>`).join('')}
+<h3>Certificación presupuestaria</h3>`+tab(['Año','Certificado','Registrado','Saldo'],Object.entries(D.cert).map(([a,v])=>{const s=R(v-porAnio(a));return[a,$$(v),$$(porAnio(a)),`<span class="${s<0?'al':''}">${$$(s)}</span>`]}))},
+Pagos(){const m=M||{mes:'',anio:'',estado:'Solicitado',otros:0,multa:0,det:[]};
+return '<h3>Registrar o editar un mes</h3>'+inp('mes','Mes del servicio',m.mes,'month')+inp('anio','Año presupuestario (vacío = año del servicio)',m.anio,'number')
++`<label>Estado <select id="est">${['Solicitado','Pagado','Observado'].map(x=>`<option ${x==m.estado?'selected':''}>${x}</option>`).join('')}</select></label>`
++tab(['Servicio','Valor mensual','Disponibilidad %','Factura','Fecha factura'],D.items.map((i,k)=>{const d=m.det.find(x=>x.cod==i.cod)||{};return[e(i.cod+' '+i.nombre),$$(i.valor),`<input id="d${k}" type="number" step="0.01" min="0" max="100" value="${d.disp??''}">`,`<input id="f${k}" value="${e(d.fac)}">`,`<input id="g${k}" type="date" value="${e(d.fecha)}">`]}))
++inp('otros','Otros servicios o instalaciones (sin IVA)',m.otros,'number')+inp('multa','Multa o descuento adicional',m.multa,'number')+'<p>Deje vacía la disponibilidad de un servicio que no se factura.</p><button onclick="guardarPago()">Guardar mes</button><h3>Meses registrados</h3>'
++tab(['Mes','Subtotal','Con IVA','Estado',''],D.pagos.map((p,k)=>[p.mes+(p.nota?' ('+e(p.nota)+')':''),$$(p.total),$$(p.total*(1+D.c.iva/100)),e(p.estado),`<button onclick="editar(${k})">Editar</button><button onclick="informe(${k})">Informe Word</button><button onclick="borrar(${k})">Borrar</button>`]))},
+Documentos(){return '<p>Registro de la documentación. Los PDF quedan en su computadora; aquí se anota su referencia.</p>'+tab(['Documento','Número','Fecha','Nota'],D.docs.map((d,k)=>['nombre','num','fecha','nota'].map(f=>`<input value="${e(d[f])}" onchange="D.docs[${k}].${f}=this.value;save()">`)))+'<button onclick="D.docs.push({});save();ver()">Agregar documento</button>'},
+Contrato(){const L={numero:'Número',objeto:'Objeto',contratista:'Contratista',admin:'Administrador',cargo:'Cargo',inicio:'Fecha de inicio',dias:'Plazo en días',total:'Monto sin IVA',iva:'IVA %',objetoTexto:'Texto: objeto de la contratación',antecedentes:'Texto: antecedentes',pago:'Texto: forma de pago',plazo:'Texto: plazo',cuenta:'Observación sobre cuenta bancaria'};
+return Object.entries(L).map(([k,l])=>/Texto|Observación/.test(l)?`<label>${l}<textarea id="c_${k}" rows="3">${e(D.c[k])}</textarea></label>`:inp('c_'+k,l,D.c[k],k=='inicio'?'date':/dias|total|iva/.test(k)?'number':'text')).join('')
++`<label>Servicios mensuales, uno por línea: código;nombre;valor<textarea id="it" rows="9">${e(D.items.map(i=>[i.cod,i.nombre,i.valor].join(';')).join('\n'))}</textarea></label><label>Certificación, una por línea: año;valor<textarea id="ce" rows="4">${e(Object.entries(D.cert).map(x=>x.join(';')).join('\n'))}</textarea></label><button onclick="guardarContrato()">Guardar contrato</button>`}
+};
+function guardarContrato(){for(const k in vacio().c){const x=$('c_'+k);if(x)D.c[k]=x.type=='number'?+x.value:x.value}
+const L=id=>$(id).value.split('\n').filter(x=>x.trim()).map(x=>x.split(';'));
+D.items=L('it').map(a=>({cod:a[0].trim(),nombre:(a[1]||'').trim(),valor:+a[2]||0}));D.cert=Object.fromEntries(L('ce').map(a=>[a[0].trim(),+a[1]||0]));save();alert('Contrato guardado')}
+function guardarPago(){const mes=$('mes').value;if(!mes)return alert('Elija el mes.');
+const det=[];D.items.forEach((i,k)=>{const v=$('d'+k).value;if(v!=='')det.push({cod:i.cod,nombre:i.nombre,disp:+v,fcs:fcs(+v),valor:R(i.valor*fcs(+v)),fac:$('f'+k).value,fecha:$('g'+k).value})});
+const otros=+$('otros').value,multa=+$('multa').value;
+const p={mes,anio:+$('anio').value||+mes.slice(0,4),estado:$('est').value,det,otros,multa,total:R(det.reduce((a,x)=>a+x.valor,0)+otros-multa)};
+const k=D.pagos.findIndex(x=>x.mes==mes);
+if(k>=0&&(!M||M.mes!=mes)&&!confirm('Ese mes ya existe. ¿Reemplazarlo?'))return;
+if(k>=0)D.pagos[k]=p;else D.pagos.push(p);D.pagos.sort((a,b)=>a.mes.localeCompare(b.mes));M=null;save();ver()}
+function editar(k){M=D.pagos[k];ver()}
+function borrar(k){if(confirm('¿Borrar este mes?')){D.pagos.splice(k,1);save();ver()}}
+function informe(k){const p=D.pagos[k],c=D.c,iva=c.iva/100;
+if(!p.det.length)return alert('Este mes no tiene detalle por servicio. Edítelo y complételo.');
+const per=new Date(p.mes+'-02').toLocaleDateString('es-EC',{month:'long',year:'numeric'}).toUpperCase(),bajo=p.det.filter(d=>d.disp<c.sla);
+const h=(t,x)=>`<h3>${t}</h3><p>${e(x).replace(/\n/g,'<br>')}</p>`;
+const html=`<html><meta charset="utf-8"><body style="font-family:Calibri"><h2>INFORME PREVIO AL PAGO DEL PERÍODO ${per}, CONTRATO ${e(c.numero)}</h2>
+${h('1. Objeto de la contratación',c.objetoTexto)}${h('2. Antecedentes',c.antecedentes)}${h('3. Precio del contrato',$$(c.total)+' sin IVA')}
+${tab(['Código','Servicio','Valor mensual'],D.items.map(i=>[e(i.cod),e(i.nombre),$$(i.valor)]))}${h('4. Forma de pago',c.pago)}${h('5. Plazo',c.plazo)}<h3>6. Constancia de cumplimiento</h3>
+${tab(['Piloto','Servicio','Disponibilidad','Factor','Factura','Fecha','Subtotal','IVA','Total'],p.det.map(d=>[e(d.cod),e(d.nombre),d.disp+' %',d.fcs,e(d.fac),e(d.fecha),$$(d.valor),$$(d.valor*iva),$$(d.valor*(1+iva))]))}
+<p>Otros servicios: ${$$(p.otros)}. Multas o descuentos: ${$$(p.multa)}.</p>
+<p>Certificación ${p.anio}: ${$$(D.cert[p.anio])}; registrado hasta este período: ${$$(D.pagos.filter(x=>x.anio==p.anio&&x.mes<=p.mes).reduce((a,x)=>a+x.total,0))}.</p>${c.cuenta?h('Observación sobre la cuenta bancaria',c.cuenta):''}
+<h3>Conclusión</h3><p>${bajo.length?'[REVISAR] Servicios bajo '+c.sla+' % de disponibilidad: '+e(bajo.map(d=>d.nombre).join(', '))+'. Redacte aquí su conclusión.':'Todos los servicios facturados cumplen la disponibilidad de '+c.sla+' %. Se solicita el pago de '+$$(p.total)+' más IVA ('+$$(p.total*(1+iva))+').'}</p>
+<p><br><br>${e(c.admin)}<br>${e(c.cargo)}<br>Administrador del contrato</p></body></html>`;
+down('informe_'+p.mes+'.doc','\ufeff'+html,'application/msword')}
+function ver(){$('n').innerHTML=(D?Object.keys(V).map(x=>`<button class="${x==T?'a':''}" onclick="T='${x}';M=null;ver()">${x}</button>`).join('')+`<button onclick="down('respaldo_contrato.json',JSON.stringify(D,null,1),'application/json')">Descargar respaldo</button>`:'')+'<label class="f" style="display:inline-block">Abrir respaldo<input type="file" accept=".json" hidden onchange="cargar(this)"></label><button onclick="nuevo()">Contrato nuevo</button>';
+$('s').innerHTML=D?V[T]():'<p>Pulse «Abrir respaldo» y elija datos_cnt.json, o cree un contrato nuevo.</p>'}
+function nuevo(){if(D&&!confirm('Se reemplazará el contrato abierto. ¿Ya descargó su respaldo?'))return;D=vacio();T='Contrato';save();ver()}
+ver();
+</script></html>
